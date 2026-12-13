@@ -104,7 +104,7 @@ async function askGroq(prompt, audio, languageCode) {
     }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error('groq_' + res.status);
+  if (!res.ok) throw new Error('groq_' + res.status + (data?.error?.code ? ':' + data.error.code : ''));
   const text = data?.choices?.[0]?.message?.content || '';
   if (transcript) {
     const parsed = parseJson(text);
@@ -189,16 +189,18 @@ export default async function handler(req, res) {
   const oidcToken = req.headers['x-vercel-oidc-token'];
   let text = '';
   let lastError = null;
+  const errors = [];
   const attempts = [];
   if (process.env.GROQ_API_KEY) attempts.push(() => askGroq(prompt, audio, body.languageCode));
   if (process.env.GEMINI_API_KEY) attempts.push(() => askGemini(prompt, audio));
-  if (!audio) attempts.push(() => askGateway(prompt, oidcToken));
+  if (!audio && process.env.AI_GATEWAY_API_KEY) attempts.push(() => askGateway(prompt, oidcToken));
   for (const attempt of attempts) {
     try {
       text = await attempt();
       if (text) break;
     } catch (err) {
       lastError = err;
+      errors.push(err.message);
     }
   }
   const parsed = parseJson(text);
@@ -209,7 +211,7 @@ export default async function handler(req, res) {
         ? 'Mode rekaman mic butuh GROQ_API_KEY atau GEMINI_API_KEY gratis di Environment Variables Vercel supaya AI bisa mendengar rekamannya. Tambahkan lalu redeploy, atau ketik pertanyaannya manual.'
         : noProvider
         ? 'AI-nya belum tersambung. Tambahkan GEMINI_API_KEY gratis di Environment Variables Vercel, lalu redeploy.'
-        : 'AI lagi tidak bisa menjawab (' + (lastError?.message || 'respons kosong') + '). Coba lagi sebentar, atau cek kuota/kredit AI di Vercel.',
+        : 'AI lagi tidak bisa menjawab (' + (errors.join(', ') || lastError?.message || 'respons kosong') + '). Coba lagi sebentar, atau cek kuota/kredit AI di Vercel.',
     });
     return;
   }
