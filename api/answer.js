@@ -67,7 +67,7 @@ function parseJson(text) {
 }
 
 
-// Fastest path: Groq Whisper Turbo transcription + Llama instant answer.
+// Fastest path: Groq Whisper Turbo transcription + GPT-OSS 20B answer (llama-3.1-8b-instant shut down 2026-08-16 for free tier).
 // Each leg is typically sub-second to ~1s for a short question.
 async function askGroq(prompt, audio, languageCode) {
   const key = process.env.GROQ_API_KEY;
@@ -95,10 +95,11 @@ async function askGroq(prompt, audio, languageCode) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
+      model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.5,
-      max_tokens: 500,
+      reasoning_effort: 'low',
+      max_completion_tokens: 900,
       response_format: { type: 'json_object' },
     }),
   });
